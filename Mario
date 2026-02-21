@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<title>Platformer Mario-like</title>
+<style>
+  body { margin:0; overflow:hidden; background:#87CEEB; }
+  canvas { display:block; background: linear-gradient(#87CEEB, #b4f0a1); }
+  .ui {
+    position: fixed; top: 10px; left: 10px;
+    color: #000; font-size: 18px; font-family: Arial, sans-serif;
+    background: rgba(255,255,255,0.7); padding: 6px 10px; border-radius: 8px;
+  }
+  .controls {
+    position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 10px;
+  }
+  button {
+    padding: 15px 20px; font-size: 18px; border-radius: 10px;
+    border: none; background: #333; color: #fff;
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div class="ui" id="ui">❤️ 3 | 🪙 0</div>
+<div class="controls">
+  <button ontouchstart="keys.left=true" ontouchend="keys.left=false">⬅</button>
+  <button ontouchstart="keys.right=true" ontouchend="keys.right=false">➡</button>
+  <button ontouchstart="keys.jump=true" ontouchend="keys.jump=false">⤴</button>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+canvas.width = innerWidth;
+canvas.height = innerHeight;
+
+const gravity = 0.7;
+
+const player = {
+  x: 50, y: 100, w: 40, h: 40,
+  vx: 0, vy: 0, speed: 5, jump: -14,
+  onGround: false, lives: 3, coins: 0
+};
+
+const platforms = [
+  {x: 0, y: 300, w: 500, h: 20},
+  {x: 550, y: 260, w: 200, h: 20},
+  {x: 820, y: 220, w: 200, h: 20},
+  {x: 1100, y: 300, w: 300, h: 20},
+  {x: 1500, y: 260, w: 200, h: 20},
+  {x: 1800, y: 220, w: 200, h: 20},
+  {x: 2100, y: 300, w: 300, h: 20}
+];
+
+const coins = [
+  {x: 600, y: 230, taken:false},
+  {x: 880, y: 190, taken:false},
+  {x: 1600, y: 230, taken:false}
+];
+
+const enemies = [
+  {x: 700, y: 270, w: 30, h: 30, dir: 1},
+  {x: 1300, y: 270, w: 30, h: 30, dir: -1}
+];
+
+const finish = {x: 2300, y: 250, w: 20, h: 70};
+
+let cameraX = 0;
+const keys = { left:false, right:false, jump:false };
+
+function rectsCollide(a,b){
+  return a.x < b.x+b.w && a.x+a.w > b.x &&
+         a.y < b.y+b.h && a.y+a.h > b.y;
+}
+
+function update() {
+  if (keys.left) player.vx = -player.speed;
+  else if (keys.right) player.vx = player.speed;
+  else player.vx = 0;
+
+  if (keys.jump && player.onGround) {
+    player.vy = player.jump;
+    player.onGround = false;
+  }
+
+  player.vy += gravity;
+  player.x += player.vx;
+  player.y += player.vy;
+
+  player.onGround = false;
+  platforms.forEach(p => {
+    if (player.x < p.x + p.w &&
+        player.x + player.w > p.x &&
+        player.y + player.h < p.y + 20 &&
+        player.y + player.h + player.vy >= p.y) {
+      player.y = p.y - player.h;
+      player.vy = 0;
+      player.onGround = true;
+    }
+  });
+
+  coins.forEach(c => {
+    if (!c.taken && Math.abs(player.x - c.x) < 30 && Math.abs(player.y - c.y) < 30) {
+      c.taken = true;
+      player.coins++;
+    }
+  });
+
+  enemies.forEach(e => {
+    e.x += e.dir * 1.5;
+    if (Math.random() < 0.01) e.dir *= -1;
+
+    if (rectsCollide(player, e)) {
+      player.lives--;
+      player.x = 50;
+      player.y = 100;
+      if (player.lives <= 0) alert("Game Over 😵");
+    }
+  });
+
+  if (rectsCollide(player, finish)) {
+    alert("Ти пройшов рівень! 🏁🔥");
+    location.reload();
+  }
+
+  cameraX = player.x - 120;
+  document.getElementById("ui").innerText = `❤️ ${player.lives} | 🪙 ${player.coins}`;
+}
+
+function draw() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  ctx.fillStyle = "#654321";
+  platforms.forEach(p => ctx.fillRect(p.x - cameraX, p.y, p.w, p.h));
+
+  ctx.fillStyle = "gold";
+  coins.forEach(c => { if(!c.taken) ctx.fillRect(c.x - cameraX, c.y, 10, 10); });
+
+  ctx.fillStyle = "crimson";
+  enemies.forEach(e => ctx.fillRect(e.x - cameraX, e.y, e.w, e.h));
+
+  ctx.fillStyle = "green";
+  ctx.fillRect(finish.x - cameraX, finish.y, finish.w, finish.h);
+
+  ctx.fillStyle = "blue";
+  ctx.fillRect(player.x - cameraX, player.y, player.w, player.h);
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
